@@ -1,0 +1,3 @@
+Command line invocation:
+    /Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/usr/bin/xcodebuild -project MorseMessengerApp.xcodeproj -scheme MorseMessengerApp -destination "platform=iOS Simulator,OS=latest,name=iPhone 16 Pro" build 2
+

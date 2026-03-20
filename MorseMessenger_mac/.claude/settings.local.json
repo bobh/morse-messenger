@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//Users/bobh/Desktop/Demetor/MACOS/DemetorMac/**)",
+      "Bash(tree:*)",
+      "Bash(mv:*)",
+      "Bash(rm:*)",
+      "Bash(\"/Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/usr/bin/xcodebuild\" -project /Users/bobh/Desktop/Demetor/MACOS/DemetorMac/DemetorMac.xcodeproj -list)",
+      "Read(//Applications/**)",
+      "Bash(xcodebuild:*)",
+      "Bash(plutil:*)",
+      "Bash(open:*)",
+      "Read(//Users/bobh/Library/Developer/Xcode/DerivedData/DemetorMac-ailmkmuovgrtwshggjgybymuhvhq/Build/Products/Debug/Demetor_mac.app/Contents/MacOS/**)",
+      "Bash(\"/Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/usr/bin/xcodebuild\" -project DemetorMac.xcodeproj -scheme Demetor_mac clean build)",
+      "Bash(\"/Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/usr/bin/xcodebuild\" -project DemetorMac.xcodeproj -scheme Demetor_mac build)",
+      "Bash(log show:*)",
+      "Bash(python3:*)",
+      "Read(//Users/bobh/Desktop/MorseMessengerRelease_0/**)",
+      "Read(//Users/bobh/Desktop/Demetor/DemetorDocuments/**)",
+      "Read(//Users/bobh/Desktop/Demetor/ARDUINO/Demetor_Peripheral_1/**)",
+      "Read(//Users/bobh/Desktop/Demetor/IOS/**)",
+      "Read(//Users/bobh/Desktop/com.ruuvi.station.ios-main/**)",
+      "Bash(\"/Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/usr/bin/xcodebuild\" -project BLE_Central.xcodeproj -scheme BLE_Central -destination 'platform=iOS Simulator,OS=latest,name=iPhone 16 Pro' clean build)",
+      "Bash(\"/Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/usr/bin/xcodebuild\" -project BLE_Central.xcodeproj -list)",
+      "Bash(xcrun simctl list:*)",
+      "Bash(find:*)",
+      "Bash(tee:*)",
+      "Read(//Users/bobh/Desktop/**)",
+      "Read(//Users/bobh/Library/Developer/Xcode/DerivedData/DemetorMac-ailmkmuovgrtwshggjgybymuhvhq/Build/Products/Debug/Demetor_mac.app/Contents/Resources/Metadata.appintents/**)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

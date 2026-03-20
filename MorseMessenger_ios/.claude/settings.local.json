@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "WebSearch",
+      "Bash(\"/Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/usr/bin/xcodebuild\" -project MorseMessengerApp.xcodeproj -scheme MorseMessengerApp -destination 'platform=iOS Simulator,OS=latest,name=iPhone 16 Pro' build)",
+      "Bash(\"/Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/usr/bin/xcodebuild\" -project MorseMessengerApp.xcodeproj -scheme MorseMessengerApp -destination 'platform=macOS' build)",
+      "Read(//Users/bobh/Desktop/MorseMessengerNew/MorseMessenger_mac/**)",
+      "Read(//Users/bobh/Desktop/MorseMessengerNew/MorseMessenger_mac/**)",
+      "Read(//Users/bobh/Desktop/MorseMessengerNew/MorseMessenger_mac/**)",
+      "Bash(\"/Users/bobh/Desktop/Xcode.app/Contents/Developer/usr/bin/xcodebuild\" -project \"/Users/bobh/Desktop/MorseMessengerNew/MorseMessenger_ios/MorseMessengerApp.xcodeproj\" -scheme MorseMessengerApp -destination 'platform=iOS Simulator,OS=latest,name=iPhone 16 Pro' build -quiet)",
+      "Bash(\"/Users/bobh/Desktop/Xcode.app/Contents/Developer/usr/bin/xcodebuild\" -project MorseMessengerApp.xcodeproj -scheme MorseMessengerApp -destination 'platform=macOS' build -quiet)",
+      "Bash(\"/Users/bobh/Desktop/Xcode.app/Contents/Developer/usr/bin/xcodebuild\" -project MorseMessengerApp.xcodeproj -scheme MorseMessengerApp -destination 'platform=iOS Simulator,OS=latest,name=iPhone 16 Pro' build -quiet)",
+      "Bash(sed:*)",
+      "WebFetch(domain:dspobjects.com)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

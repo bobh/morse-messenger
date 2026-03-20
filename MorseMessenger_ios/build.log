@@ -1,0 +1,32 @@
+Command line invocation:
+    /Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/usr/bin/xcodebuild -project MorseMessengerApp.xcodeproj -scheme MorseMessengerApp -destination "platform=iOS Simulator,OS=latest,name=iPhone 16 Pro" build
+
+2025-08-10 08:14:59.231 xcodebuild[19184:729747] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:38BFBAE3-9E43-4A53-969D-E1812FD5B0A9, OS:26.0, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:38BFBAE3-9E43-4A53-969D-E1812FD5B0A9, OS:26.0, name:iPhone 16 Pro }
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'MorseMessengerApp' in project 'MorseMessengerApp' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ClangStatCache /Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.0.sdk /Users/bobh/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.0-23A5308f-7f2fc21b0f9f001c32e18accef4800f5.sdkstatcache
+    cd /Users/bobh/Desktop/MorseMessengerNew/MorseMessenger_ios/MorseMessengerApp.xcodeproj
+    /Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Users/bobh/Desktop/Xcode-beta.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator26.0.sdk -o /Users/bobh/Library/Developer/Xcode/DerivedData/SDKStatCaches.noindex/iphonesimulator26.0-23A5308f-7f2fc21b0f9f001c32e18accef4800f5.sdkstatcache
+
+** BUILD SUCCEEDED **
+
