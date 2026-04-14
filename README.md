@@ -4,6 +4,8 @@ This app uses Apple’s on-board Foundation AI Model to
 generate original stories for Morse Code practice. 
 This narrows the models of Macs that can be used.
 
+https://youtube.com/shorts/LhoOzvAWo8c?si=ZsmVc_yQCSYcPDy2
+
 Special AI Requirements 
 
 Hardware Requirements (Mac)
