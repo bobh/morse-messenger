@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# Xcode per-user state — window layout, breakpoints, scheme ordering.
+# Churns on every session and is meaningless to anyone else.
+xcuserdata/
+*.xcuserstate
+
+# Build products
+build/
+DerivedData/
+*.dSYM
+*.dSYM.zip
+*.ipa
+*.xcarchive
+
+# Swift Package Manager
+.build/
+.swiftpm/
