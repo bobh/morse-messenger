@@ -238,7 +238,10 @@ final class StoryManager {
 
         do {
             let content = try String(contentsOf: url, encoding: .utf8)
-            storyText = contentFilter.filterContent(content)
+            //***8_11_26
+            // Curated stories ship with call sign placeholders rather than fixed call signs.
+            let withCallSigns = CallSignFactory.fillPlaceholders(in: content)
+            storyText = contentFilter.filterContent(withCallSigns)
         } catch {
             storyText = "Unable to load story. Please try again."
         }

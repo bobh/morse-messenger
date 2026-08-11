@@ -114,7 +114,7 @@ struct PaperBackgroundView_Previews: PreviewProvider {
     static var previews: some View {
         PaperBackgroundView()
             .frame(width: 600, height: 400)
-            .clipShape(.rect(cornerRadius: 16))
+            .cornerRadius(16)
             .shadow(radius: 10)
     }
 }

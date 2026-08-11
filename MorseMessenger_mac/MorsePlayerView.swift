@@ -87,8 +87,7 @@ struct MorsePlayerView: View {
                     playButtonPressed = true
                 }
                 
-                Task {
-                    try? await Task.sleep(for: .seconds(0.1))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                     withAnimation(.easeInOut(duration: 0.1)) {
                         playButtonPressed = false
                     }
@@ -119,8 +118,7 @@ struct MorsePlayerView: View {
                     storyButtonPressed = true
                 }
                 
-                Task {
-                    try? await Task.sleep(for: .seconds(0.1))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                     withAnimation(.easeInOut(duration: 0.1)) {
                         storyButtonPressed = false
                     }
@@ -152,8 +150,7 @@ struct MorsePlayerView: View {
                         loadNewStoryButtonPressed = true
                     }
                     
-                    Task {
-                        try? await Task.sleep(for: .seconds(0.1))
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                         withAnimation(.easeInOut(duration: 0.1)) {
                             loadNewStoryButtonPressed = false
                         }
@@ -185,8 +182,7 @@ struct MorsePlayerView: View {
                     exitButtonPressed = true
                 }
                 
-                Task {
-                    try? await Task.sleep(for: .seconds(0.1))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                     withAnimation(.easeInOut(duration: 0.1)) {
                         exitButtonPressed = false
                     }
@@ -218,11 +214,31 @@ struct MorsePlayerView: View {
             
             // Story Source Picker on the right side
             VStack(spacing: 8) {
-                if storyManager.aiStoryLoadFailed {
-                    Text("AI Story load failure")
+                if isGeneratingStory && storyManager.aiIsTakingLongerThanExpected {
+                    Text("AI is taking longer than expected. Please continue to wait.")
                         .font(.caption)
                         .fontWeight(.medium)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(.orange)
+                } else if storyManager.aiStoryLoadOutcome != .none {
+                    switch storyManager.aiStoryLoadOutcome {
+                    case .cancelled:
+                        Text("AI request cancelled")
+                            .font(.caption)
+                            .fontWeight(.medium)
+                            .foregroundStyle(.orange)
+                    case .timedOut:
+                        Text("AI request timed out, loaded text story")
+                            .font(.caption)
+                            .fontWeight(.medium)
+                            .foregroundStyle(.orange)
+                    case .failed:
+                        Text("AI generation failed, loaded text story")
+                            .font(.caption)
+                            .fontWeight(.medium)
+                            .foregroundStyle(.red)
+                    case .none:
+                        EmptyView()
+                    }
                 } else if isAIModelAvailable {
                     Text("AI Model Available")
                         .font(.caption)

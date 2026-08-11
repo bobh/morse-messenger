@@ -241,7 +241,7 @@ final class AudioEngine {
 
         guard let code = morseMap[char] else {
             // Unknown character - pause for 3 units
-            try? await Task.sleep(for: .seconds(unit * 3))
+            try? await Task.sleep(nanoseconds: UInt64(unit * 3 * 1_000_000_000))
             return
         }
 
@@ -274,6 +274,6 @@ final class AudioEngine {
         totalDuration += unit * 3
 
         // Single sleep for the full character duration
-        try? await Task.sleep(for: .seconds(totalDuration))
+        try? await Task.sleep(nanoseconds: UInt64(totalDuration * 1_000_000_000))
     }
 }

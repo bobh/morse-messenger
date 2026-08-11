@@ -6,11 +6,11 @@ One night in late autumn, the wind picked up and the temperature dropped. A stor
 
 He tapped out a call.
 
-CQ CQ DE K3ALN K3ALN
+CQ CQ DE {CALL1} {CALL1}
 
 A few minutes passed. Then a signal returned.
 
-DE JA1XU UR RST 579
+DE {JACALL} UR RST 579
 
 Alan grinned. Japan. Thousands of miles away. He kept the exchange short, basic signal reports and station info. No need for long messages. Just proof that the connection was there.
 

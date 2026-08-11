@@ -8,7 +8,7 @@ struct AudioSettingsView: View {
     
     // Debouncing state
     @State private var lastParameterChangeTime = Date()
-    @State private var debounceTask: Task<Void, Never>?
+    @State private var debounceTimer: Timer?
     
     var body: some View {
         HStack(spacing: 16) {
@@ -21,8 +21,8 @@ struct AudioSettingsView: View {
                     Spacer()
                     Text("\(Int(wpm)) WPM")
                         .font(.subheadline)
-                        .bold()
-                        .foregroundStyle(.blue)
+                        .fontWeight(.bold)
+                        .foregroundColor(.blue)
                 }
                 Slider(value: $wpm, in: 5...30)
                     .tint(.blue)
@@ -47,8 +47,8 @@ struct AudioSettingsView: View {
                     Spacer()
                     Text(String(format: "%.0f%%", volume * 100))
                         .font(.subheadline)
-                        .bold()
-                        .foregroundStyle(.green)
+                        .fontWeight(.bold)
+                        .foregroundColor(.green)
                 }
                 Slider(value: $volume, in: 0...1)
                     .tint(.green)
@@ -73,8 +73,8 @@ struct AudioSettingsView: View {
                     Spacer()
                     Text("\(Int(frequency)) Hz")
                         .font(.subheadline)
-                        .bold()
-                        .foregroundStyle(.orange)
+                        .fontWeight(.bold)
+                        .foregroundColor(.orange)
                 }
                 Slider(value: $frequency, in: 600...1000)
                     .tint(.orange)
@@ -94,10 +94,8 @@ struct AudioSettingsView: View {
     
     // Debounce parameter changes to prevent audio glitches
     private func debounceParameterChange() {
-        debounceTask?.cancel()
-        debounceTask = Task {
-            try? await Task.sleep(for: .seconds(0.1))
-            guard !Task.isCancelled else { return }
+        debounceTimer?.invalidate()
+        debounceTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: false) { _ in
             lastParameterChangeTime = Date()
             // Trigger any additional parameter stabilization logic here if needed
         }

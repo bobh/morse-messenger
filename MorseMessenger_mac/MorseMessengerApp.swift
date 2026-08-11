@@ -28,9 +28,7 @@ struct HelpCommands: Commands {
     }
 }
 
-@MainActor
-@Observable
-final class HelpWindowController {
+class HelpWindowController: ObservableObject {
     static let shared = HelpWindowController()
     private var helpWindow: NSWindow?
     private var aboutWindow: NSWindow?
@@ -134,7 +132,7 @@ struct CharacterFilteringHelpView: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Character Filtering in Morse Messenger")
                     .font(.title2)
-                    .bold()
+                    .fontWeight(.bold)
                     .padding(.bottom, 8)
                 
                 Text("To keep practice realistic, Morse Messenger AI filters out characters that are rarely sent over the air, such as quotation marks. However, apostrophes are included in the generated stories (e.g., we're, they're) and are converted to Morse.")
@@ -189,20 +187,20 @@ struct AboutView: View {
                             .resizable()
                             .aspectRatio(contentMode: .fit)
                             .frame(width: 80, height: 80)
-                            .clipShape(.rect(cornerRadius: 12))
+                            .cornerRadius(12)
                     } else {
                         Image(systemName: "radio")
                             .font(.system(size: 50))
-                            .foregroundStyle(.blue)
+                            .foregroundColor(.blue)
                     }
                     
                     Text("Morse Messenger AI")
                         .font(.title)
-                        .bold()
-
+                        .fontWeight(.bold)
+                    
                     Text("AI-Powered Amateur Radio Morse Code Practice")
                         .font(.headline)
-                        .foregroundStyle(.secondary)
+                        .foregroundColor(.secondary)
                 }
                 
                 Divider()
@@ -220,8 +218,8 @@ struct AboutView: View {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 12)
                         .background(Color.blue.opacity(0.1))
-                        .clipShape(.rect(cornerRadius: 8))
-
+                        .cornerRadius(8)
+                    
                     Text("Features:")
                         .font(.headline)
                         .fontWeight(.semibold)
@@ -261,16 +259,16 @@ struct BeginnerMistakesView: View {
                     } else {
                         Image(systemName: "dot.radiowaves.left.and.right")
                             .font(.system(size: 50))
-                            .foregroundStyle(.orange)
+                            .foregroundColor(.orange)
                     }
                     
                     Text("Meet Queue Code")
                         .font(.title)
-                        .bold()
-
+                        .fontWeight(.bold)
+                    
                     Text("Your AI Amateur Radio Learning Companion")
                         .font(.headline)
-                        .foregroundStyle(.secondary)
+                        .foregroundColor(.secondary)
                 }
                 
                 Divider()
@@ -310,7 +308,7 @@ struct BeginnerMistakesView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 12)
                         .background(Color.orange.opacity(0.1))
-                        .clipShape(.rect(cornerRadius: 8))
+                        .cornerRadius(8)
                 }
                 
                 Spacer(minLength: 20)
@@ -327,7 +325,7 @@ struct ModelAvailabilityView: View {
             VStack(alignment: .leading, spacing: 20) {
                 Text("Model Availability")
                     .font(.title2)
-                    .bold()
+                    .fontWeight(.bold)
                     .padding(.bottom, 8)
                 
                 Text("Infrequently, the AI model may be unavailable. The app recovers gracefully from this condition by defaulting to a story from a local file. This is evident by the \"Source\" tab switching to \"Text\" from \"AI\". Select the \"AI\" tab to initiate another AI story load cycle.")

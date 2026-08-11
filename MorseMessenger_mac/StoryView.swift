@@ -47,16 +47,16 @@ struct StoryView: View {
                                 HStack {
                                     Text("Story Length:")
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundColor(.secondary)
                                     Text("\(storyText.count) characters")
                                         .font(.caption)
-                                        .foregroundStyle(.primary)
+                                        .foregroundColor(.primary)
                                         .fontWeight(.medium)
                                     Spacer()
                                     if let currentIndex = currentCharIndex {
                                         Text("Position: \(currentIndex)")
                                             .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundColor(.secondary)
                                     }
                                 }
 
@@ -64,10 +64,10 @@ struct StoryView: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("Preview:")
                                             .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundColor(.secondary)
                                         Text(String(storyText.prefix(80)) + "...")
                                             .font(.caption)
-                                            .foregroundStyle(.primary)
+                                            .foregroundColor(.primary)
                                             .italic()
                                     }
                                 }
@@ -78,7 +78,7 @@ struct StoryView: View {
                         // Main text with minimal bold highlighting for current character
                         if storyText.isEmpty {
                             Text("Loading story...")
-                                .foregroundStyle(.gray)
+                                .foregroundColor(.gray)
                                 .frame(maxWidth: .infinity, alignment: .center)
                         } else {
                             Text(createBoldText())
@@ -87,13 +87,13 @@ struct StoryView: View {
                     }
                     .padding(30) // Comfortable margins (30pt) inside the container
                     .background(Color(NSColor.windowBackgroundColor))
-                    .clipShape(.rect(cornerRadius: 8))
+                    .cornerRadius(8)
                     .padding(8) // Outer padding
                 }
             }
             .frame(minHeight: 200, maxHeight: .infinity)
             .background(Color(NSColor.controlBackgroundColor)) // SIMPLIFIED: System background color
-            .clipShape(.rect(cornerRadius: 16))
+            .cornerRadius(16)
             .overlay(
                 RoundedRectangle(cornerRadius: 16)
                     .stroke(Color.gray.opacity(0.3), lineWidth: 1)

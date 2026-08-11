@@ -87,7 +87,9 @@ final class AudioEngine {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.handleAudioRouteChange()
+            Task { @MainActor in
+                self?.handleAudioRouteChange()
+            }
         }
     }
     

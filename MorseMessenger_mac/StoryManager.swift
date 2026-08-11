@@ -81,6 +81,13 @@ enum StorySource: String, CaseIterable {
     case aiGenerated = "AI Generated"
 }
 
+enum AIStoryLoadOutcome {
+    case none
+    case cancelled
+    case timedOut
+    case failed
+}
+
 @MainActor
 @Observable
 final class StoryManager {
@@ -89,14 +96,23 @@ final class StoryManager {
     var isGeneratingStory = false
     var generatedStory: String?
     var isLoadingStory = false
-    var aiStoryLoadFailed = false
+    var aiStoryLoadOutcome: AIStoryLoadOutcome = .none
+    var aiStoryLoadFailed: Bool { aiStoryLoadOutcome == .failed }
+    var aiGenerationElapsedSeconds: Int = 0
+    var aiIsTakingLongerThanExpected: Bool = false
 
     // Added computed property to expose all story sources
     var storySources: [StorySource] { StorySource.allCases }
 
     private var loadStoryTask: Task<Void, Never>?
-    private var modelRetryCount = 0
-    private let maxModelRetries = 10 // Maximum retries for model availability
+    private var generationProgressTask: Task<Void, Never>?
+    private var isFirstAIRequest = true
+    private let slowGenerationThresholdSeconds: Int = 20
+    // Temporary diagnostic values: very high budgets to rule out timeout as root cause.
+    private let firstModelReadyTimeout: TimeInterval = 300
+    private let firstGenerationTimeout: TimeInterval = 300
+    private let normalModelReadyTimeout: TimeInterval = 300
+    private let normalGenerationTimeout: TimeInterval = 300
 
     // Timeout helper function
     private func withTimeout<T: Sendable>(seconds: TimeInterval, operation: @escaping @Sendable () async throws -> T) async throws -> T {
@@ -125,10 +141,54 @@ final class StoryManager {
 
     // Custom timeout error
     private struct TimeoutError: Error {}
+    private enum AIPhaseTimeoutError: Error {
+        case modelReady
+        case generation
+    }
 
-    // Handle AI story load failure
+    private func stopGenerationProgressTimer() {
+        generationProgressTask?.cancel()
+        generationProgressTask = nil
+    }
+
+    private func resetGenerationProgressState() {
+        aiGenerationElapsedSeconds = 0
+        aiIsTakingLongerThanExpected = false
+    }
+
+    private func startGenerationProgressTimer() {
+        stopGenerationProgressTimer()
+        resetGenerationProgressState()
+        generationProgressTask = Task { @MainActor in
+            while !Task.isCancelled && isGeneratingStory {
+                do {
+                    try await Task.sleep(for: .seconds(1))
+                } catch {
+                    return
+                }
+                guard isGeneratingStory else { return }
+                aiGenerationElapsedSeconds += 1
+                if aiGenerationElapsedSeconds >= slowGenerationThresholdSeconds {
+                    aiIsTakingLongerThanExpected = true
+                }
+            }
+        }
+    }
+
+    private func handleAIStoryTimeout() async {
+        aiStoryLoadOutcome = .timedOut
+        storySource = .textFiles // Switch to text source
+        isGeneratingStory = false
+
+        // Load a random text story as fallback
+        if !Task.isCancelled {
+            await loadRandomStory()
+        }
+    }
+
+    // Handle hard AI story load failure
     private func handleAIStoryLoadFailure() async {
-        aiStoryLoadFailed = true
+        aiStoryLoadOutcome = .failed
         storySource = .textFiles // Switch to text source
         isGeneratingStory = false
 
@@ -180,10 +240,16 @@ final class StoryManager {
     }
 
     var aiModelStatusMessage: String? {
-        if aiStoryLoadFailed {
-            return "AI Story load failure"
+        switch aiStoryLoadOutcome {
+        case .cancelled:
+            return "AI request cancelled"
+        case .timedOut:
+            return "AI request timed out, loaded text story"
+        case .failed:
+            return "AI generation failed, loaded text story"
+        case .none:
+            return modelAvailabilityStatus.message
         }
-        return modelAvailabilityStatus.message
     }
 
     init() {
@@ -228,7 +294,10 @@ final class StoryManager {
 
         do {
             let content = try String(contentsOf: url, encoding: .utf8)
-            storyText = contentFilter.filterContent(content)
+            //***8_11_26
+            // Curated stories ship with call sign placeholders rather than fixed call signs.
+            let withCallSigns = CallSignFactory.fillPlaceholders(in: content)
+            storyText = contentFilter.filterContent(withCallSigns)
         } catch {
             storyText = "Unable to load story. Please try again."
         }
@@ -239,7 +308,8 @@ final class StoryManager {
 
         isGeneratingStory = true
         storyText = ""
-        aiStoryLoadFailed = false // Reset failure state
+        aiStoryLoadOutcome = .none // Reset status for a new run
+        startGenerationProgressTimer()
 
         if Task.isCancelled {
             isGeneratingStory = false
@@ -247,64 +317,102 @@ final class StoryManager {
         }
 
         // Add overall 30-second timeout for the entire AI story loading process
+        let modelReadyTimeout = isFirstAIRequest ? firstModelReadyTimeout : normalModelReadyTimeout
+        let generationTimeout = isFirstAIRequest ? firstGenerationTimeout : normalGenerationTimeout
+
         do {
-            try await withTimeout(seconds: 30) {
-                try await self.performAIStoryGeneration()
+            try await self.performAIStoryGeneration(
+                modelReadyTimeout: modelReadyTimeout,
+                generationTimeout: generationTimeout
+            )
+        } catch is CancellationError {
+            // Cancellation is expected when load tasks are replaced.
+            aiStoryLoadOutcome = .cancelled
+            isGeneratingStory = false
+            stopGenerationProgressTimer()
+            resetGenerationProgressState()
+            isFirstAIRequest = false
+            return
+        } catch let phaseTimeout as AIPhaseTimeoutError {
+            if case .modelReady = phaseTimeout {
+                storyText = "AI model startup timed out, loaded text story."
+            } else {
+                storyText = "AI generation timed out, loaded text story."
             }
-        } catch is TimeoutError {
-            // Timeout occurred - handle as AI story load failure
-            await handleAIStoryLoadFailure()
+            await handleAIStoryTimeout()
+            stopGenerationProgressTimer()
+            resetGenerationProgressState()
+            isFirstAIRequest = false
         } catch {
             // Other errors during generation - also treat as failure
             await handleAIStoryLoadFailure()
+            stopGenerationProgressTimer()
+            resetGenerationProgressState()
+            isFirstAIRequest = false
         }
     }
 
-    private func performAIStoryGeneration() async throws {
+    private func performAIStoryGeneration(modelReadyTimeout: TimeInterval, generationTimeout: TimeInterval) async throws {
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
-            // Check if model is actually available before trying to generate
-            let model = SystemLanguageModel.default
-            switch model.availability {
-            case .available:
-                // Generate AI story when model is available
-                let aiStory = try await AIStoryGenerator.shared.generateStory()
+            let readyDeadline = Date().addingTimeInterval(modelReadyTimeout)
 
-                if !Task.isCancelled {
-                    let filteredStory = contentFilter.filterContent(aiStory)
-                    modelRetryCount = 0 // Reset retry count on success
-                    generatedStory = filteredStory
-                    storyText = filteredStory
+            while true {
+                if Task.isCancelled {
                     isGeneratingStory = false
+                    throw CancellationError()
                 }
 
-            case .unavailable(.modelNotReady):
-                // Model is downloading - wait and retry with limit
-                if modelRetryCount < maxModelRetries {
-                    modelRetryCount += 1
-                    storyText = "AI model is downloading, please wait... (\(modelRetryCount)/\(maxModelRetries))"
-                    isGeneratingStory = true // Keep loading state
-
-                    // Wait a bit and retry
-                    try? await Task.sleep(for: .seconds(2))
-                    if !Task.isCancelled {
-                        // Retry AI story generation
-                        await loadAIGeneratedStory()
+                let model = SystemLanguageModel.default
+                switch model.availability {
+                case .available:
+                    do {
+                        let aiStory = try await withTimeout(seconds: generationTimeout) {
+                            try await AIStoryGenerator.shared.generateStory()
+                        }
+                        if !Task.isCancelled {
+                            let filteredStory = contentFilter.filterContent(aiStory)
+                            generatedStory = filteredStory
+                            storyText = filteredStory
+                            aiStoryLoadOutcome = .none
+                            isGeneratingStory = false
+                            stopGenerationProgressTimer()
+                            resetGenerationProgressState()
+                            isFirstAIRequest = false
+                        }
+                        return
+                    } catch is TimeoutError {
+                        isGeneratingStory = false
+                        stopGenerationProgressTimer()
+                        throw AIPhaseTimeoutError.generation
                     }
-                } else {
-                    // Max retries reached, fall back to text
-                    modelRetryCount = 0 // Reset for next attempt
+
+                case .unavailable(.modelNotReady):
+                    let remaining = readyDeadline.timeIntervalSinceNow
+                    if remaining <= 0 {
+                        isGeneratingStory = false
+                        throw AIPhaseTimeoutError.modelReady
+                    }
+                    let secondsLeft = Int(remaining.rounded(.up))
+                    storyText = "AI model is downloading, please wait... (\(secondsLeft)s)"
+                    let sleepSeconds = min(2.0, max(0.2, remaining))
+                    do {
+                        try await Task.sleep(for: .seconds(sleepSeconds))
+                    } catch is CancellationError {
+                        isGeneratingStory = false
+                        throw CancellationError()
+                    }
+
+                case .unavailable(_):
+                    // Model definitively unavailable - use text story
                     isGeneratingStory = false
                     if !Task.isCancelled {
                         await loadRandomStory()
                     }
-                }
-
-            case .unavailable(_):
-                // Model definitively unavailable - use text story
-                isGeneratingStory = false
-                if !Task.isCancelled {
-                    await loadRandomStory()
+                    stopGenerationProgressTimer()
+                    resetGenerationProgressState()
+                    isFirstAIRequest = false
+                    return
                 }
             }
         } else {
@@ -312,27 +420,33 @@ final class StoryManager {
             if !Task.isCancelled {
                 await loadRandomStory()
             }
+            stopGenerationProgressTimer()
+            resetGenerationProgressState()
+            isFirstAIRequest = false
         }
         #else
         isGeneratingStory = false
         if !Task.isCancelled {
             await loadRandomStory()
         }
+        stopGenerationProgressTimer()
+        resetGenerationProgressState()
+        isFirstAIRequest = false
         #endif
     }
 
     func loadNewStory() {
         // Force regeneration by clearing existing story and reloading
         loadStoryTask?.cancel()
-        loadStoryTask = Task {
+        loadStoryTask = Task { @MainActor in
             generatedStory = nil // Clear cached story to force regeneration
-            aiStoryLoadFailed = false // Reset failure state for new attempt
+            aiStoryLoadOutcome = .none // Reset status for new attempt
             await loadStoryForSource()
         }
     }
 
     func onStorySourceChanged() {
-        loadStoryTask = Task {
+        loadStoryTask = Task { @MainActor in
             await loadStoryForSource()
         }
     }
