@@ -11,7 +11,13 @@ struct ContentView: View {
     
     // Environment for Dynamic Type and safe areas
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
-    
+
+    // Drives the iPad two-pane layout. Also correctly falls back to the stacked
+    // iPhone layout in Slide Over and narrow Stage Manager windows.
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
+
     // UI State
     @State private var showSplashScreen = true
     @State private var showStory = true
@@ -43,32 +49,31 @@ struct ContentView: View {
                     .transition(.opacity)
             }
         }
-        .onAppear {
+        .task {
             // Hide splash screen after 2 seconds
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                withAnimation(.easeInOut(duration: 0.5)) {
-                    showSplashScreen = false
-                }
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation(.easeInOut(duration: 0.5)) {
+                showSplashScreen = false
             }
         }
     }
-    
+
     private var splashScreenView: some View {
         VStack(spacing: 20) {
-            // App Icon
+            // App Icon — scaled up on iPad, where 100pt reads as a postage stamp
             if let bundlePath = Bundle.main.resourcePath,
                let image = UIImage(contentsOfFile: bundlePath + "/AI_Morse_robot.PNG") {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
-                    .frame(width: 100, height: 100)
-                    .cornerRadius(12)
+                    .frame(width: isRegularWidth ? 220 : 100, height: isRegularWidth ? 220 : 100)
+                    .clipShape(.rect(cornerRadius: isRegularWidth ? 24 : 12))
             } else {
                 Image(systemName: "radio")
-                    .font(.system(size: 50))
-                    .foregroundColor(.blue)
+                    .font(.system(size: isRegularWidth ? 110 : 50))
+                    .foregroundStyle(.blue)
             }
-            
+
             Text("Morse Messenger")
                 .font(.largeTitle)
                 .fontWeight(.bold)
@@ -82,50 +87,27 @@ struct ContentView: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                    .frame(maxWidth: 640)
             }
-            .frame(maxHeight: 300)
+            .frame(maxHeight: isRegularWidth ? 420 : 300)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.regularMaterial)
     }
     
     private var mainAppView: some View {
-        VStack(spacing: 16) {
+        Group {
             if didExit {
                 Text("App has been shut down.\nPlease close the app manually.")
                     .multilineTextAlignment(.center)
                     .font(.title2)
                     .foregroundStyle(.secondary)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if isRegularWidth {
+                twoPaneLayout
             } else {
-                // Main Player Controls
-                MorsePlayerView(
-                    storyManager: storyManager,
-                    audioEngine: audioEngine,
-                    showStory: $showStory,
-                    isPlaying: $isPlaying,
-                    morseSpeed: $morseSpeed,
-                    frequency: $frequency,
-                    volume: $volume,
-                    morseBeating: $morseBeating,
-                    onPlayStop: togglePlayback,
-                    onExit: exitApp
-                )
-                
-                // Story Display
-                StoryView(
-                    storyManager: storyManager,
-                    showStory: $showStory,
-                    currentCharIndex: $currentCharIndex
-                )
-                
-                // Audio Settings
-                AudioSettingsView(
-                    audioEngine: audioEngine,
-                    morseSpeed: $morseSpeed,
-                    volume: $volume,
-                    frequency: $frequency
-                )
+                stackedLayout
             }
         }
         .padding()
@@ -133,11 +115,8 @@ struct ContentView: View {
         .safeAreaInset(edge: .bottom) {
             Color.clear.frame(height: 0)
         }
-        .onAppear {
-            setupInitialState()
-        }
         .onChange(of: scenePhase) { _, phase in
-            handleScenePhaseChange(phase)
+            Task { await handleScenePhaseChange(phase) }
         }
         .task {
             // Initialize filter coefficients with hardcoded range (500-1500 Hz)
@@ -145,10 +124,11 @@ struct ContentView: View {
                 lowFreq: bandpassRange.lowerBound,
                 highFreq: bandpassRange.upperBound
             )
-            
+
+            await setupInitialState()
+
             // Load initial story if needed
             if storyManager.storyText.isEmpty && !didExit && !storyManager.isGeneratingStory && !showSplashScreen {
-                audioEngine.initializeAudio()
                 Task {
                     await storyManager.loadStoryForSource()
                 }
@@ -156,17 +136,113 @@ struct ContentView: View {
         }
     }
     
-    private func setupInitialState() {
+    /// iPhone (and Slide Over) layout: everything in one column, unchanged.
+    private var stackedLayout: some View {
+        VStack(spacing: 16) {
+            // Main Player Controls
+            MorsePlayerView(
+                storyManager: storyManager,
+                audioEngine: audioEngine,
+                showStory: $showStory,
+                isPlaying: $isPlaying,
+                morseSpeed: $morseSpeed,
+                frequency: $frequency,
+                volume: $volume,
+                morseBeating: $morseBeating,
+                onPlayStop: togglePlayback,
+                onExit: exitApp
+            )
+
+            // Story Display
+            StoryView(
+                storyManager: storyManager,
+                showStory: $showStory,
+                currentCharIndex: $currentCharIndex
+            )
+
+            // Audio Settings
+            AudioSettingsView(
+                audioEngine: audioEngine,
+                morseSpeed: $morseSpeed,
+                volume: $volume,
+                frequency: $frequency
+            )
+        }
+    }
+
+    /// iPad layout: the story gets the room it needs, controls sit in a fixed rail
+    /// beside it so nothing stretches to the full width of the display.
+    private var twoPaneLayout: some View {
+        HStack(alignment: .top, spacing: 20) {
+            Group {
+                if showStory {
+                    StoryView(
+                        storyManager: storyManager,
+                        showStory: $showStory,
+                        currentCharIndex: $currentCharIndex
+                    )
+                } else {
+                    hiddenStoryPlaceholder
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            ControlRail(
+                storyManager: storyManager,
+                audioEngine: audioEngine,
+                showStory: $showStory,
+                isPlaying: $isPlaying,
+                morseSpeed: $morseSpeed,
+                frequency: $frequency,
+                volume: $volume,
+                morseBeating: $morseBeating,
+                onPlayStop: togglePlayback,
+                onExit: exitApp
+            )
+            // Clamped proportional width: roomy on a 13" iPad, still leaves the
+            // story a usable column on an iPad mini in portrait.
+            .containerRelativeFrame(.horizontal) { width, _ in
+                min(380, max(300, width * 0.34))
+            }
+        }
+    }
+
+    /// Stand-in for the story pane while the text is hidden, so the iPad layout
+    /// doesn't just show an empty half-screen.
+    private var hiddenStoryPlaceholder: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "eye.slash")
+                .font(.system(size: 44))
+                .foregroundStyle(.secondary)
+
+            Text("Story hidden")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+
+            Text("Copy the code by ear, or tap Show to read along.")
+                .font(.subheadline)
+                .foregroundStyle(.tertiary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemBackground), in: .rect(cornerRadius: 16))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(Color.gray.opacity(0.3), lineWidth: 1)
+        )
+    }
+
+    private func setupInitialState() async {
         if !didExit {
-            audioEngine.initializeAudio()
+            await audioEngine.initializeAudio()
             // Don't load story here - let .task handle it to avoid duplicates
         }
     }
-    
-    private func handleScenePhaseChange(_ phase: ScenePhase) {
+
+    private func handleScenePhaseChange(_ phase: ScenePhase) async {
         if phase == .active {
             if !didExit {
-                audioEngine.initializeAudio()
+                await audioEngine.initializeAudio()
                 // Don't reload story on scene changes - preserve existing content
             }
         } else if phase == .background || phase == .inactive {

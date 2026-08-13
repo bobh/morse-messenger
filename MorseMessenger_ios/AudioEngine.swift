@@ -9,6 +9,9 @@ final class AudioEngine {
     private var player: AVAudioPlayerNode?
     private var audioRouteObserver: NSObjectProtocol?
 
+    // In-flight initialization, so simultaneous callers coalesce onto one attempt.
+    private var initializationTask: Task<Void, Never>?
+
     // Audio properties
     private let sampleRate: Float = 44100.0
     private let reciprocalSampleRate: Float = 1.0 / 44100.0
@@ -47,25 +50,71 @@ final class AudioEngine {
     
     init() {}
     
-    func initializeAudio() {
-        do {
+    /// Brings up the audio session and engine.
+    ///
+    /// Safe to call from several places at once — `onAppear`, `.task` and scenePhase
+    /// `.active` all reach here, and concurrent callers await the same initialization
+    /// rather than racing to build a second engine. Without this, every call leaked a
+    /// still-running engine and stacked another route-change observer on top of the last.
+    func initializeAudio() async {
+        if let engine, engine.isRunning { return }
+
+        if let initializationTask {
+            await initializationTask.value
+            return
+        }
+
+        let task = Task { [weak self] in
+            guard let self else { return }
+            await self.performInitialization()
+        }
+        initializationTask = task
+        await task.value
+        initializationTask = nil
+    }
+
+    /// Configures and activates the shared audio session away from the main actor.
+    ///
+    /// `setCategory` and `setActive` are synchronous and can block long enough to stall
+    /// the UI — this is what Xcode reports as "AVAudioSession Hang Risk". AVAudioSession
+    /// is safe to configure off the main thread, so the work is hopped off and awaited.
+    private nonisolated func configureSession() async throws {
+        try await Task.detached(priority: .userInitiated) {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default, options: [])
             try session.setActive(true)
-            
+        }.value
+    }
+
+    private func performInitialization() async {
+        shutdownAudio()
+
+        do {
+            try await configureSession()
+
+            // The engine itself stays on the main actor: AVAudioEngine and its nodes
+            // are not Sendable, so they must not be built off-actor and handed back.
             let newEngine = AVAudioEngine()
             let newPlayer = AVAudioPlayerNode()
-            
+
             newEngine.attach(newPlayer)
-            newEngine.connect(newPlayer, to: newEngine.outputNode, format: format)
-            
+            // Connect through the main mixer rather than straight to the output node.
+            // The mixer resamples our fixed 44.1 kHz buffers to whatever the hardware
+            // is actually running — 48 kHz on iPhone, which is why a direct outputNode
+            // connection plays fine in the simulator but is silent on device.
+            // macOS has always wired it this way.
+            newEngine.connect(newPlayer, to: newEngine.mainMixerNode, format: format)
+
+            // Parity with macOS, which prepares before starting.
+            newEngine.prepare()
+
             try newEngine.start()
-            
+
             engine = newEngine
             player = newPlayer
-            
+
             setupAudioRouteChangeMonitoring()
-            
+
             _ = validateAudioRouting(newEngine)
         } catch {
             handleAudioEngineError(error)
@@ -88,17 +137,17 @@ final class AudioEngine {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                self?.handleAudioRouteChange()
+                await self?.handleAudioRouteChange()
             }
         }
     }
     
-    private func handleAudioRouteChange() {
+    private func handleAudioRouteChange() async {
         guard let currentEngine = engine else { return }
-        
+
         if !validateAudioRouting(currentEngine) {
             shutdownAudio()
-            initializeAudio()
+            await initializeAudio()
         }
     }
     

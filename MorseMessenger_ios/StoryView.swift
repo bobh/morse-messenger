@@ -21,6 +21,14 @@ struct StoryView: View {
     @Binding var showStory: Bool
     @Binding var currentCharIndex: Int?
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
+
+    /// Caps the text column at a readable measure. Left unbounded on iPhone, where
+    /// the screen is already narrower than this.
+    private var readableWidth: CGFloat? { isRegularWidth ? 760 : nil }
+
     var body: some View {
         if showStory {
             ScrollViewReader { proxy in
@@ -69,7 +77,9 @@ struct StoryView: View {
                                         Spacer()
                                     }
 
-                                    if storyManager.storyText.count > 50 {
+                                    // Redundant on iPad, where the whole story is
+                                    // already on screen right below this.
+                                    if storyManager.storyText.count > 50 && !isRegularWidth {
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text("Preview:")
                                                 .font(.caption)
@@ -92,10 +102,14 @@ struct StoryView: View {
                                     .frame(maxWidth: .infinity, alignment: .center)
                             } else {
                                 Text(createBoldText())
+                                    .font(isRegularWidth ? .title3 : .body)
+                                    .lineSpacing(isRegularWidth ? 6 : 0)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                         .padding(30)
+                        .frame(maxWidth: readableWidth, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: isRegularWidth ? .center : .leading)
                         .background(Color(UIColor.systemBackground))
                         .cornerRadius(8)
                         .padding(8)

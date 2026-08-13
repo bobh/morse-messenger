@@ -1,5 +1,44 @@
 import SwiftUI
 
+// The two continuously animated icons live in their own leaf subviews.
+//
+// ROOT CAUSE (fixed first on macOS): `.animation(.repeatForever, value:)` applied
+// inside MorsePlayerView makes SwiftUI re-evaluate body() for the whole subtree that
+// owns the animated state, on every animation frame. On macOS that flooded the main
+// actor and stalled playback. Scoping each animation to a tiny view keeps the
+// player's body() out of the per-frame render path.
+
+// Isolated subview so .repeatForever only re-renders this icon, not the full parent hierarchy.
+private struct BeatingIcon: View {
+    let isPlaying: Bool
+    let morseBeating: Bool
+    @State private var beating = false
+
+    var body: some View {
+        Image(systemName: isPlaying ? "stop.fill" : "play.fill")
+            .font(.title2)
+            .scaleEffect(beating ? 1.2 : 1.0)
+            .animation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true), value: beating)
+            .onAppear { beating = morseBeating }
+            .onChange(of: morseBeating) { _, newValue in beating = newValue }
+    }
+}
+
+// Isolated subview for the spinning arrow during story generation.
+private struct SpinningIcon: View {
+    let isGeneratingStory: Bool
+    @State private var spinning = false
+
+    var body: some View {
+        Image(systemName: isGeneratingStory ? "arrow.clockwise" : "doc.text.below.ecg")
+            .font(.title2)
+            .rotationEffect(.degrees(spinning ? 360 : 0))
+            .animation(spinning ? .linear(duration: 1.0).repeatForever(autoreverses: false) : .default, value: spinning)
+            .onAppear { spinning = isGeneratingStory }
+            .onChange(of: isGeneratingStory) { _, newValue in spinning = newValue }
+    }
+}
+
 struct StorySourcePicker: View {
     @Binding var selection: StorySource
     let isAIGeneratedAvailable: Bool
@@ -33,17 +72,16 @@ struct MorsePlayerView: View {
     @Binding var frequency: Float
     @Binding var volume: Float
     @Binding var morseBeating: Bool
-    
+
+    /// How many buttons sit per row: 4 across on iPhone, 2×2 in the iPad control rail.
+    var buttonColumns: Int = 4
+
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
-    
+
     let onPlayStop: () -> Void
     let onExit: () -> Void
-    
+
     // Animation states
-    @State private var playButtonPressed = false
-    @State private var storyButtonPressed = false
-    @State private var loadNewStoryButtonPressed = false
-    @State private var exitButtonPressed = false
     @State private var helpButtonPressed = false
     
     // Help system
@@ -106,16 +144,12 @@ struct MorsePlayerView: View {
                     let impactFeedback = UIImpactFeedbackGenerator(style: .light)
                     impactFeedback.impactOccurred()
                     
-                    withAnimation(.easeInOut(duration: 0.1)) {
-                        helpButtonPressed = true
+                    Task {
+                        withAnimation(.easeInOut(duration: 0.1)) { helpButtonPressed = true }
+                        try? await Task.sleep(for: .seconds(0.1))
+                        withAnimation(.easeInOut(duration: 0.1)) { helpButtonPressed = false }
                     }
-                    
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        withAnimation(.easeInOut(duration: 0.1)) {
-                            helpButtonPressed = false
-                        }
-                    }
-                    
+
                     showingHelp = true
                 } label: {
                     Image(systemName: "questionmark.circle")
@@ -135,167 +169,76 @@ struct MorsePlayerView: View {
                     .stroke(.quaternary, lineWidth: 0.5)
             )
             
-            // Four main buttons in single row
-            HStack(spacing: 12) {
-                // Play/Stop Button
-                Button {
+            // Main buttons: one row on iPhone, 2×2 in the iPad control rail
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: buttonColumns),
+                spacing: 12
+            ) {
+                MorseActionButton(
+                    title: isPlaying ? "Stop" : "Play",
+                    tint: isPlaying ? .red : .blue,
+                    feedback: .impact(weight: .medium),
+                    accessibilityDescription: isPlaying ? "Stop morse code playback" : "Play morse code audio",
+                    accessibilityGuidance: isPlaying ? "Stops the current morse code transmission" : "Starts playing the story text as morse code audio"
+                ) {
+                    BeatingIcon(isPlaying: isPlaying, morseBeating: morseBeating)
+                } action: {
                     // Debounce protection
                     let now = Date()
                     guard now.timeIntervalSince(lastPlayButtonPress) >= playButtonDebounceInterval else {
                         return
                     }
                     lastPlayButtonPress = now
-                    
-                    let impactFeedback = UIImpactFeedbackGenerator(style: .medium)
-                    impactFeedback.impactOccurred()
-                    
-                    withAnimation(.easeInOut(duration: 0.1)) {
-                        playButtonPressed = true
-                    }
-                    
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        withAnimation(.easeInOut(duration: 0.1)) {
-                            playButtonPressed = false
-                        }
-                    }
-                    
+
                     onPlayStop()
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: isPlaying ? "stop.fill" : "play.fill")
-                            .font(.title2)
-                            .scaleEffect(morseBeating ? 1.2 : 1.0)
-                            .animation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true), value: morseBeating)
-                        
-                        Text(isPlaying ? "Stop" : "Play")
-                            .font(.caption)
-                            .fontWeight(.medium)
-                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
                 }
-                .buttonStyle(.borderedProminent)
-                .scaleEffect(playButtonPressed ? 0.95 : 1.0)
-                .tint(isPlaying ? .red : .blue)
-                .accessibilityLabel(isPlaying ? "Stop morse code playback" : "Play morse code audio")
-                .accessibilityHint(isPlaying ? "Stops the current morse code transmission" : "Starts playing the story text as morse code audio")
-                .frame(minHeight: 44)
-                
-                // Show/Hide Story Button
-                Button {
-                    let impactFeedback = UIImpactFeedbackGenerator(style: .light)
-                    impactFeedback.impactOccurred()
-                    
-                    withAnimation(.easeInOut(duration: 0.1)) {
-                        storyButtonPressed = true
-                    }
-                    
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        withAnimation(.easeInOut(duration: 0.1)) {
-                            storyButtonPressed = false
-                        }
-                    }
-                    
+                .keyboardShortcut(.space, modifiers: [])
+
+                MorseActionButton(
+                    title: showStory ? "Hide" : "Show",
+                    tint: .indigo,
+                    feedback: .impact(weight: .light),
+                    accessibilityDescription: showStory ? "Hide story text" : "Show story text",
+                    accessibilityGuidance: showStory ? "Hides the story text from view" : "Displays the story text that will be converted to morse code"
+                ) {
+                    Image(systemName: showStory ? "eye.slash.fill" : "eye.fill")
+                        .font(.title2)
+                } action: {
                     withAnimation(.easeInOut(duration: 0.3)) {
                         showStory.toggle()
                     }
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: showStory ? "eye.slash.fill" : "eye.fill")
-                            .font(.title2)
-                        
-                        Text(showStory ? "Hide" : "Show")
-                            .font(.caption)
-                            .fontWeight(.medium)
-                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
                 }
-                .buttonStyle(.borderedProminent)
-                .scaleEffect(storyButtonPressed ? 0.95 : 1.0)
-                .tint(.indigo)
-                .accessibilityLabel(showStory ? "Hide story text" : "Show story text")
-                .accessibilityHint(showStory ? "Hides the story text from view" : "Displays the story text that will be converted to morse code")
-                .frame(minHeight: 44)
-                
-                // Load New Story Button
-                Button {
-                    withAnimation(.easeInOut(duration: 0.1)) {
-                        loadNewStoryButtonPressed = true
-                    }
-                    
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        withAnimation(.easeInOut(duration: 0.1)) {
-                            loadNewStoryButtonPressed = false
-                        }
-                    }
-                    
+
+                MorseActionButton(
+                    title: storyManager.isGeneratingStory ? "Gen..." : "New",
+                    tint: .green,
+                    feedback: nil,
+                    accessibilityDescription: storyManager.isGeneratingStory ? "Generating new story" : "Load new story",
+                    accessibilityGuidance: storyManager.isGeneratingStory ? "Story generation is in progress, please wait" : "Generates a new story using AI or loads a random text file"
+                ) {
+                    SpinningIcon(isGeneratingStory: storyManager.isGeneratingStory)
+                } action: {
                     // Stop any current playback
                     if isPlaying {
                         onPlayStop()
                     }
-                    
+
                     storyManager.loadNewStory()
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: storyManager.isGeneratingStory ? "arrow.clockwise" : "doc.text.below.ecg")
-                            .font(.title2)
-                            .rotationEffect(.degrees(storyManager.isGeneratingStory ? 360 : 0))
-                            .animation(.linear(duration: 1.0).repeatForever(autoreverses: false), value: storyManager.isGeneratingStory)
-                        
-                        Text(storyManager.isGeneratingStory ? "Gen..." : "New")
-                            .font(.caption)
-                            .fontWeight(.medium)
-                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
                 }
-                .buttonStyle(.borderedProminent)
-                .scaleEffect(loadNewStoryButtonPressed ? 0.95 : 1.0)
-                .tint(.green)
                 .disabled(storyManager.isGeneratingStory || !storyManager.aiModelAvailable)
-                .accessibilityLabel(storyManager.isGeneratingStory ? "Generating new story" : "Load new story")
-                .accessibilityHint(storyManager.isGeneratingStory ? "Story generation is in progress, please wait" : "Generates a new story using AI or loads a random text file")
-                .frame(minHeight: 44)
-                
-                // Exit Button
-                Button {
-                    let impactFeedback = UIImpactFeedbackGenerator(style: .heavy)
-                    impactFeedback.impactOccurred()
-                    
-                    withAnimation(.easeInOut(duration: 0.1)) {
-                        exitButtonPressed = true
-                    }
-                    
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                        withAnimation(.easeInOut(duration: 0.1)) {
-                            exitButtonPressed = false
-                        }
-                    }
-                    
+
+                MorseActionButton(
+                    title: "Exit",
+                    tint: .red,
+                    feedback: .impact(weight: .heavy),
+                    accessibilityDescription: "Exit application",
+                    accessibilityGuidance: "Closes the Morse Messenger application"
+                ) {
+                    Image(systemName: "power")
+                        .font(.title2)
+                } action: {
                     onExit()
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: "power")
-                            .font(.title2)
-                        
-                        Text("Exit")
-                            .font(.caption)
-                            .fontWeight(.medium)
-                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
                 }
-                .buttonStyle(.borderedProminent)
-                .scaleEffect(exitButtonPressed ? 0.95 : 1.0)
-                .tint(.red)
-                .accessibilityLabel("Exit application")
-                .accessibilityHint("Closes the Morse Messenger application")
-                .frame(minHeight: 44)
             }
             .padding(.horizontal)
         }
@@ -310,7 +253,9 @@ struct CharacterFilteringHelpView: View {
     @Environment(\.dynamicTypeSize) var dynamicTypeSize
     
     var body: some View {
-        NavigationView {
+        // NavigationStack, not NavigationView: on iPad the deprecated NavigationView
+        // renders this sheet as a split view with an empty sidebar column.
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Character Filtering in Morse Messenger")
