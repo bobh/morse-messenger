@@ -3,6 +3,21 @@
 ## Overview
 Successfully refactored the iOS MorseMessenger app from a monolithic `ContentView.swift` into modular, feature-based components while maintaining all functionality and fixing several critical issues discovered during the process.
 
+## August 2026 Morse correctness architecture
+
+Morse mapping and timing are now defined once in `Shared/MorseCore.swift` and compiled
+into both the iOS and macOS targets. The core produces deterministic tone/silence
+events; the platform `AudioEngine` types only render those events.
+
+Boundary gaps are total gaps. A token ends with either a three-unit character gap or
+a seven-unit word gap, never a three-unit gap followed by another seven units. Run
+`Scripts/run-morse-correctness-loop.sh` after changing mappings, timing, filtering,
+playback cancellation, or either audio renderer.
+
+For bounded autonomous diagnosis and repair, run
+`Scripts/run-morse-agentic-loop.sh`. Its controller owns the retry budget, file
+allowlist, independent re-verification, audit trail, and human-escalation branches.
+
 ## Refactoring Process
 
 ### Initial Structure

@@ -38,20 +38,6 @@ final class AudioEngine {
     private var y1: Float = 0.0
     private var y2: Float = 0.0
     
-    // Morse code mapping - includes missing punctuation from iOS refactoring
-    private let morseMap: [Character: String] = [
-        "A": ".-", "B": "-...", "C": "-.-.", "D": "-..", "E": ".", "F": "..-.",
-        "G": "--.", "H": "....", "I": "..", "J": ".---", "K": "-.-", "L": ".-..",
-        "M": "--", "N": "-.", "O": "---", "P": ".--.", "Q": "--.-", "R": ".-.",
-        "S": "...", "T": "-", "U": "..-", "V": "...-", "W": ".--", "X": "-..-",
-        "Y": "-.--", "Z": "--..",
-        "1": ".----", "2": "..---", "3": "...--", "4": "....-", "5": ".....",
-        "6": "-....", "7": "--...", "8": "---..", "9": "----.", "0": "-----",
-        ".": ".-.-.-", ",": "--..--", "?": "..--..", " ": " ",
-        ":": "---...", "\"": ".-..-.", "'": ".----.",
-        "-": "-....-", "/": "-..-.", "(": "-.--.", ")": "-.--.-"
-    ]
-    
     init() {}
     
     func initializeAudio() {
@@ -229,51 +215,38 @@ final class AudioEngine {
     
     // Convert text to morse code
     func textToMorse(_ text: String) -> String {
-        return text.uppercased().compactMap { morseMap[$0] }.joined(separator: " ")
+        MorseCode.textToMorse(text)
     }
-    
-    // Play morse code for a character - implements proper PARIS timing.
-    // All tone and silence buffers are scheduled synchronously so AVAudioPlayerNode's
-    // audio thread handles precise element-level timing without per-element Task.sleep jitter.
-    // A single sleep for the total character duration paces the main actor between characters.
-    func playMorseCharacter(_ character: String, unit: Double, frequency: Float, volume: Float) async {
-        let char = character.uppercased().first ?? " "
 
-        guard let code = morseMap[char] else {
-            // Unknown character - pause for 3 units
-            try? await Task.sleep(nanoseconds: UInt64(unit * 3 * 1_000_000_000))
+    /// Renders one deterministic token. Its final event is already the complete
+    /// character or word gap, so gaps cannot accidentally be added twice.
+    func playMorseToken(_ token: MorseToken, unit: Double, frequency: Float, volume: Float) async {
+        var totalDuration: Double = 0
+
+        await MorsePlaybackLoop.run(events: token.events) { [weak self] event in
+            guard let self else { return }
+
+            switch event {
+            case .tone(let units):
+                playTone(duration: unit * Double(units), frequency: frequency, volume: volume)
+            case .silence(let units):
+                scheduleSilence(duration: unit * Double(units))
+            }
+            totalDuration += unit * Double(event.units)
+
+            // Give Stop an opportunity to cancel between scheduled buffers.
+            await Task.yield()
+        }
+
+        guard !Task.isCancelled else {
+            player?.stop()
             return
         }
 
-        if Task.isCancelled { return }
-
-        var totalDuration: Double = 0
-
-        for (index, symbol) in code.enumerated() {
-            if Task.isCancelled { return }
-
-            if symbol == "." {
-                playTone(duration: unit, frequency: frequency, volume: volume)
-                totalDuration += unit
-            } else if symbol == "-" {
-                playTone(duration: unit * 3, frequency: frequency, volume: volume)
-                totalDuration += unit * 3
-            } else {
-                continue
-            }
-
-            // Inter-element silence buffer (1 unit) - not after the last element
-            if index < code.count - 1 {
-                scheduleSilence(duration: unit)
-                totalDuration += unit
-            }
+        do {
+            try await Task.sleep(nanoseconds: UInt64(totalDuration * 1_000_000_000))
+        } catch {
+            player?.stop()
         }
-
-        // Inter-character pause as silence buffer (3 units per PARIS standard)
-        scheduleSilence(duration: unit * 3)
-        totalDuration += unit * 3
-
-        // Single sleep for the full character duration
-        try? await Task.sleep(nanoseconds: UInt64(totalDuration * 1_000_000_000))
     }
 }

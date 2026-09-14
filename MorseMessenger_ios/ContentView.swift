@@ -267,26 +267,23 @@ struct ContentView: View {
         isPlaying = true
         morseBeating = true
 
+        let transmission = MorseCode.transmission(for: storyManager.storyText)
+
         morsePlaybackTask = Task {
-            for (index, character) in storyManager.storyText.enumerated() {
+            for token in transmission.tokens {
                 if Task.isCancelled || !isPlaying { break }
 
-                currentCharIndex = index
+                currentCharIndex = token.sourceOffset
 
                 // Calculate unit dynamically for real-time WPM changes
-                let unit = 1.2 / morseSpeed
+                let unit = MorseCode.unitDuration(wpm: morseSpeed)
 
-                if character != " " && character != "\n" {
-                    await audioEngine.playMorseCharacter(
-                        String(character),
-                        unit: unit,
-                        frequency: frequency,
-                        volume: volume
-                    )
-                } else {
-                    // Space between words (7 units per PARIS standard)
-                    try? await Task.sleep(nanoseconds: UInt64(unit * 7 * 1_000_000_000))
-                }
+                await audioEngine.playMorseToken(
+                    token,
+                    unit: unit,
+                    frequency: frequency,
+                    volume: volume
+                )
             }
 
             // Only reset state when completing naturally, not when cancelled.

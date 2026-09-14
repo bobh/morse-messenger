@@ -237,19 +237,16 @@ struct ContentView: View {
     private func playMorse() async {
         guard !storyManager.isGeneratingStory else { return }
 
-        for (index, char) in storyManager.storyText.enumerated() {
+        let transmission = MorseCode.transmission(for: storyManager.storyText)
+
+        for token in transmission.tokens {
             if Task.isCancelled { break }
-            currentCharIndex = index
+            currentCharIndex = token.sourceOffset
             
             // Calculate unit dynamically for real-time WPM changes
-            let unit = 1.2 / wpm
-            
-            // Handle space characters with proper inter-word timing (7 units per PARIS)
-            if char == " " {
-                try? await Task.sleep(nanoseconds: UInt64(unit * 7 * 1_000_000_000))
-            } else {
-                await audioEngine.playMorseCharacter(String(char), unit: unit, frequency: frequency, volume: volume)
-            }
+            let unit = MorseCode.unitDuration(wpm: wpm)
+
+            await audioEngine.playMorseToken(token, unit: unit, frequency: frequency, volume: volume)
         }
         
         currentCharIndex = nil

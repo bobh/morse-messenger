@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": ["changed", "blocked", "no_change"]
+    },
+    "diagnosis": {
+      "type": "string"
+    },
+    "changes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "tests_run": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "next_action": {
+      "type": "string"
+    }
+  },
+  "required": ["outcome", "diagnosis", "changes", "tests_run", "next_action"],
+  "additionalProperties": false
+}

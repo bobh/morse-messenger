@@ -26,6 +26,7 @@
 		473433532E4B7DE600F01824 /* AI_Morse_robot.PNG in Resources */ = {isa = PBXBuildFile; fileRef = 473433522E4B7DE600F01824 /* AI_Morse_robot.PNG */; };
 		4A0D1A022E9000000000AA02 /* MorseActionButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A0D1A012E9000000000AA01 /* MorseActionButton.swift */; };
 		4A0D1A042E9000000000AA04 /* ControlRail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A0D1A032E9000000000AA03 /* ControlRail.swift */; };
+		4D0C0DE12F00000000000001 /* MorseCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D0C0DE22F00000000000002 /* MorseCore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -51,6 +52,7 @@
 		47E765492E1C189500AA40CF /* MorseMessengerApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MorseMessengerApp.entitlements; sourceTree = "<group>"; };
 		4A0D1A012E9000000000AA01 /* MorseActionButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MorseActionButton.swift; sourceTree = "<group>"; };
 		4A0D1A032E9000000000AA03 /* ControlRail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlRail.swift; sourceTree = "<group>"; };
+		4D0C0DE22F00000000000002 /* MorseCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MorseCore.swift; path = ../Shared/MorseCore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -95,6 +97,7 @@
 				2D0A5F482C5E4E0000A1B2C3 /* MorsePlayerView.swift */,
 				4A0D1A012E9000000000AA01 /* MorseActionButton.swift */,
 				4A0D1A032E9000000000AA03 /* ControlRail.swift */,
+				4D0C0DE22F00000000000002 /* MorseCore.swift */,
 				1D0A5F342C5E4BFC00A1B2C3 /* Resources */,
 				1D0A5F2D2C5E4B8A00A1B2C3 /* Assets.xcassets */,
 				1D0A5F322C5E4B8A00A1B2C3 /* Info.plist */,
@@ -202,6 +205,7 @@
 				2D0A5F472C5E4E0000A1B2C3 /* MorsePlayerView.swift in Sources */,
 				4A0D1A022E9000000000AA02 /* MorseActionButton.swift in Sources */,
 				4A0D1A042E9000000000AA04 /* ControlRail.swift in Sources */,
+				4D0C0DE12F00000000000001 /* MorseCore.swift in Sources */,
 				1D0A5F2A2C5E4B8800A1B2C3 /* MorseMessengerApp.swift in Sources */,
 			);
 		};

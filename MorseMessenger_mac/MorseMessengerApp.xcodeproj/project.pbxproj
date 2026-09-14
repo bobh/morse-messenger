@@ -24,6 +24,7 @@
 		2D0A5F492C5E4E0000A1B2C4 /* PaperBackgroundView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D0A5F4A2C5E4E0000A1B2C4 /* PaperBackgroundView.swift */; };
 		2D0A5F4B2C5E4E0000A1B2C5 /* TypographyModifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D0A5F4C2C5E4E0000A1B2C5 /* TypographyModifiers.swift */; };
 		47BB776A2E4B78E600687FA9 /* AI_Morse_robot.PNG in Resources */ = {isa = PBXBuildFile; fileRef = 47BB77692E4B78E500687FA9 /* AI_Morse_robot.PNG */; };
+		4D0C0DE12F00000000000001 /* MorseCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D0C0DE22F00000000000002 /* MorseCore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -47,6 +48,7 @@
 		2D0A5F4C2C5E4E0000A1B2C5 /* TypographyModifiers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypographyModifiers.swift; sourceTree = "<group>"; };
 		47BB77692E4B78E500687FA9 /* AI_Morse_robot.PNG */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = AI_Morse_robot.PNG; sourceTree = "<group>"; };
 		47E765492E1C189500AA40CF /* MorseMessengerApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MorseMessengerApp.entitlements; sourceTree = "<group>"; };
+		4D0C0DE22F00000000000002 /* MorseCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MorseCore.swift; path = ../Shared/MorseCore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -97,6 +99,7 @@
 				2D0A5F4C2C5E4E0000A1B2C5 /* TypographyModifiers.swift */,
 				2D0A5F462C5E4E0000A1B2C3 /* AudioSettingsView.swift */,
 				2D0A5F482C5E4E0000A1B2C3 /* MorsePlayerView.swift */,
+				4D0C0DE22F00000000000002 /* MorseCore.swift */,
 				1D0A5F342C5E4BFC00A1B2C3 /* Resources */,
 				1D0A5F2D2C5E4B8A00A1B2C3 /* Assets.xcassets */,
 				1D0A5F322C5E4B8A00A1B2C3 /* Info.plist */,
@@ -206,6 +209,7 @@
 				2D0A5F4B2C5E4E0000A1B2C5 /* TypographyModifiers.swift in Sources */,
 				2D0A5F452C5E4E0000A1B2C3 /* AudioSettingsView.swift in Sources */,
 				2D0A5F472C5E4E0000A1B2C3 /* MorsePlayerView.swift in Sources */,
+				4D0C0DE12F00000000000001 /* MorseCore.swift in Sources */,
 				1D0A5F2A2C5E4B8800A1B2C3 /* MorseMessengerApp.swift in Sources */,
 			);
 		};
@@ -344,6 +348,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = MorseMessengerApp.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -378,6 +383,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = MorseMessengerApp.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
